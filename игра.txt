@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Машина времени: Past Simple — говорящая игра</title>
+<style>
+  :root{
+    --bg:#f3f1fb; --card:#ffffff; --ink:#1f1b3a; --muted:#6b6790;
+    --primary:#4b3fb0; --primary-2:#6d5fe0; --accent:#ffb020;
+    --ok:#1f9d6b; --danger:#d9434f; --line:#e3e0f3;
+    --radius:18px; --shadow:0 10px 30px rgba(46,36,120,.12);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh}
+  header{background:linear-gradient(120deg,var(--primary),var(--primary-2));color:#fff;padding:18px 20px}
+  .wrap{max-width:900px;margin:0 auto}
+  header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  header h1{margin:0;font-size:1.35rem;letter-spacing:.2px}
+  header small{opacity:.85}
+  .player-badge{background:rgba(255,255,255,.16);padding:6px 12px;border-radius:999px;font-size:.9rem;display:none}
+  main{padding:22px 16px 40px}
+  .screen{display:none;animation:fade .35s ease}
+  .screen.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:24px}
+  h2{margin:0 0 6px;font-size:1.4rem}
+  p{line-height:1.55}
+  .muted{color:var(--muted)}
+
+  /* Персонаж */
+  .guide{display:flex;gap:16px;align-items:flex-end;margin-bottom:18px}
+  .guide svg{flex:0 0 86px;width:86px;height:96px}
+  .bubble{position:relative;background:#fff;border:2px solid var(--line);border-radius:16px;padding:12px 16px;font-size:1rem;line-height:1.45;box-shadow:var(--shadow);flex:1}
+  .bubble:before{content:"";position:absolute;left:-10px;bottom:18px;border:8px solid transparent;border-right-color:var(--line)}
+  .bot-eye{animation:blink 4s infinite}
+  @keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+  .bot-hand{transform-origin:22px 62px;animation:wave 2.4s ease-in-out infinite}
+  @keyframes wave{0%,100%{transform:rotate(0)}50%{transform:rotate(-14deg)}}
+
+  /* Формы */
+  label{display:block;font-weight:600;margin:14px 0 6px}
+  input,select{width:100%;padding:12px 14px;border:2px solid var(--line);border-radius:12px;font-size:1rem;background:#fbfaff}
+  input:focus,select:focus{outline:none;border-color:var(--primary-2)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .err{color:var(--danger);font-size:.9rem;min-height:1.2em;margin-top:6px}
+  .note{background:#fff7e6;border-left:4px solid var(--accent);padding:10px 14px;border-radius:10px;font-size:.92rem;margin-top:16px}
+
+  /* Кнопки */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;padding:12px 20px;font-size:1rem;font-weight:600;cursor:pointer;transition:transform .1s,box-shadow .2s,opacity .2s}
+  .btn:active{transform:scale(.97)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn-primary{background:var(--primary);color:#fff;box-shadow:0 6px 16px rgba(75,63,176,.3)}
+  .btn-primary:hover:not(:disabled){background:var(--primary-2)}
+  .btn-ghost{background:#efedfb;color:var(--primary)}
+  .btn-rec{background:var(--danger);color:#fff}
+  .btn-ok{background:var(--ok);color:#fff}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+
+  /* Уровни */
+  .levels{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:10px}
+  .level{border:2px solid var(--line);border-radius:16px;padding:18px;cursor:pointer;background:#fff;transition:.2s;text-align:left}
+  .level:hover{border-color:var(--primary-2);transform:translateY(-3px);box-shadow:var(--shadow)}
+  .level .ico{font-size:2rem}
+  .level h3{margin:8px 0 4px}
+  .level .stars{color:var(--accent);letter-spacing:2px}
+  .level p{margin:6px 0 0;font-size:.9rem;color:var(--muted)}
+
+  /* Прогресс */
+  .progress-top{display:flex;justify-content:space-between;align-items:center;font-size:.92rem;color:var(--muted);margin-bottom:8px}
+  .bar{height:12px;background:#e6e3f7;border-radius:99px;overflow:hidden}
+  .bar > div{height:100%;width:0;background:linear-gradient(90deg,var(--primary),var(--accent));transition:width .5s}
+  .dots{display:flex;gap:8px;margin-top:10px}
+  .dot{flex:1;height:34px;border-radius:10px;background:#efedfb;display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--muted);font-size:.9rem}
+  .dot.current{background:var(--primary);color:#fff}
+  .dot.done{background:var(--ok);color:#fff}
+
+  /* Карточка задания */
+  .flip{perspective:1200px;margin:18px 0}
+  .flip-inner{position:relative;min-height:230px;transition:transform .7s;transform-style:preserve-3d}
+  .flip.open .flip-inner{transform:rotateY(180deg)}
+  .face{position:absolute;inset:0;backface-visibility:hidden;border-radius:18px;padding:22px;display:flex;flex-direction:column}
+  .front{background:linear-gradient(135deg,var(--primary),#8a6cf0);color:#fff;align-items:center;justify-content:center;text-align:center;cursor:pointer}
+  .front .big{font-size:3rem}
+  .back{background:#fff;border:2px solid var(--line);transform:rotateY(180deg);overflow:auto}
+  .tag{display:inline-block;background:#efedfb;color:var(--primary);border-radius:99px;padding:4px 10px;font-size:.8rem;font-weight:700;margin-bottom:8px}
+  .task-title{font-size:1.15rem;font-weight:700;margin:0 0 8px}
+  .task-text{font-size:1.15rem;line-height:1.6;background:#faf9ff;border-radius:12px;padding:12px 14px;border:1px dashed var(--line)}
+  .hint-box{display:none;margin-top:12px;background:#fff7e6;border-left:4px solid var(--accent);padding:10px 14px;border-radius:10px}
+  .hint-box.show{display:block}
+
+  /* Таймер и запись */
+  .panel{border-top:2px dashed var(--line);margin-top:14px;padding-top:16px}
+  .timer{display:flex;align-items:center;gap:16px}
+  .ring{width:74px;height:74px;flex:0 0 74px}
+  .ring circle{fill:none;stroke-width:8}
+  .ring .bg{stroke:#e6e3f7}
+  .ring .fg{stroke:var(--accent);stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dashoffset 1s linear}
+  .ring text{font-size:20px;font-weight:700;fill:var(--ink)}
+  .rec-status{display:flex;align-items:center;gap:10px;font-weight:600;min-height:28px;margin-top:6px}
+  .rec-dot{width:14px;height:14px;border-radius:50%;background:var(--danger);animation:pulse 1s infinite;display:none}
+  .recording .rec-dot{display:inline-block}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+  .level-meter{height:8px;border-radius:99px;background:#eee;overflow:hidden;margin-top:8px}
+  .level-meter div{height:100%;width:0;background:var(--ok);transition:width .08s}
+  audio{width:100%;margin-top:12px}
+  .msg{margin-top:12px;padding:10px 14px;border-radius:10px;font-size:.95rem;display:none}
+  .msg.show{display:block}
+  .msg.ok{background:#e7f7f0;color:#14694a}
+  .msg.bad{background:#fdecee;color:#9b2330}
+  .msg.info{background:#eef0ff;color:#3a3194}
+
+  /* Итог */
+  .result-list{list-style:none;padding:0;margin:14px 0}
+  .result-list li{padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;display:flex;justify-content:space-between;gap:10px;font-size:.92rem}
+  .trophy{font-size:4rem;text-align:center}
+  .demo-banner{display:none;background:#fff1f1;color:#9b2330;padding:8px 14px;text-align:center;font-size:.9rem}
+
+  @media (max-width:680px){
+    .row,.levels{grid-template-columns:1fr}
+    .guide svg{flex-basis:64px;width:64px}
+  }
+</style>
+</head>
+<body>
+
+<div class="demo-banner" id="demoBanner">
+  Демо-режим: адрес Google Apps Script не указан, поэтому записи скачиваются на компьютер, а не отправляются на Google Диск.
+</div>
+
+<header>
+  <div class="wrap">
+    <div>
+      <h1>⏳ Машина времени: Past Simple</h1>
+      <small>Говорящая игра по английскому языку · 6 класс</small>
+    </div>
+    <div class="player-badge" id="playerBadge"></div>
+  </div>
+</header>
+
+<main>
+<div class="wrap">
+
+  <!-- ===== Шаблон персонажа ===== -->
+  <template id="botTpl">
+    <svg viewBox="0 0 86 96" aria-hidden="true">
+      <line x1="43" y1="6" x2="43" y2="18" stroke="#4b3fb0" stroke-width="3"/>
+      <circle cx="43" cy="6" r="5" fill="#ffb020"/>
+      <rect x="14" y="18" width="58" height="42" rx="14" fill="#6d5fe0"/>
+      <rect x="21" y="25" width="44" height="28" rx="10" fill="#e9e6ff"/>
+      <g class="bot-eye" style="transform-origin:43px 37px">
+        <circle cx="34" cy="37" r="4.5" fill="#1f1b3a"/>
+        <circle cx="52" cy="37" r="4.5" fill="#1f1b3a"/>
+      </g>
+      <path d="M36 46 Q43 51 50 46" stroke="#1f1b3a" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      <rect x="22" y="62" width="42" height="30" rx="10" fill="#4b3fb0"/>
+      <circle cx="43" cy="77" r="9" fill="#fff"/>
+      <line x1="43" y1="77" x2="43" y2="71" stroke="#4b3fb0" stroke-width="2"/>
+      <line x1="43" y1="77" x2="48" y2="79" stroke="#4b3fb0" stroke-width="2"/>
+      <rect class="bot-hand" x="6" y="58" width="16" height="8" rx="4" fill="#6d5fe0"/>
+      <rect x="64" y="66" width="16" height="8" rx="4" fill="#6d5fe0"/>
+    </svg>
+  </template>
+
+  <!-- ===== Экран 1: регистрация ===== -->
+  <section class="screen active" id="scrRegister">
+    <div class="card">
+      <div class="guide" data-bot>
+        <div class="bubble">Hello! Я робот <b>Тайми</b> 🤖, хранитель машины времени. Чтобы отправиться в прошлое, назови себя: фамилию, имя и класс.</div>
+      </div>
+      <h2>Регистрация участника</h2>
+      <p class="muted">Заполни все поля. Они нужны, чтобы учитель понял, чья это запись.</p>
+      <form id="regForm" novalidate>
+        <div class="row">
+          <div>
+            <label for="surname">Фамилия</label>
+            <input id="surname" placeholder="Введите фамилию" autocomplete="family-name">
+          </div>
+          <div>
+            <label for="name">Имя</label>
+            <input id="name" placeholder="Введите имя" autocomplete="given-name">
+          </div>
+        </div>
+        <label for="grade">Класс</label>
+        <input id="grade" placeholder="Укажите класс, например 6А" maxlength="4">
+        <div class="err" id="regErr"></div>
+        <div class="btn-row">
+          <button class="btn btn-primary" type="submit">Войти в машину времени →</button>
+        </div>
+      </form>
+      <div class="note">🎙 Для игры нужен микрофон. Когда браузер спросит разрешение, нажми «Разрешить».</div>
+    </div>
+  </section>
+
+  <!-- ===== Экран 2: уровень сложности ===== -->
+  <section class="screen" id="scrLevel">
+    <div class="card">
+      <div class="guide" data-bot>
+        <div class="bubble" id="levelBubble">Выбери уровень. В каждом будет <b>4 случайных задания</b>. Ответы ты запишешь голосом, а я отправлю их учителю.</div>
+      </div>
+      <h2>Выбери уровень сложности</h2>
+      <div class="levels">
+        <button class="level" data-level="1">
+          <div class="ico">🌱</div><h3>Новичок</h3><div class="stars">★☆☆</div>
+          <p>Читаем вслух и тренируем произношение глаголов.</p>
+        </button>
+        <button class="level" data-level="2">
+          <div class="ico">🧭</div><h3>Исследователь</h3><div class="stars">★★☆</div>
+          <p>Отвечаем на вопросы о прошлом полными предложениями.</p>
+        </button>
+        <button class="level" data-level="3">
+          <div class="ico">🚀</div><h3>Мастер времени</h3><div class="stars">★★★</div>
+          <p>Рассказываем истории и меняем время глаголов.</p>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Экран 3: игра ===== -->
+  <section class="screen" id="scrGame">
+    <div class="card">
+      <div class="progress-top">
+        <span id="progLabel">Задание 1 из 4</span>
+        <span id="levelLabel"></span>
+      </div>
+      <div class="bar"><div id="progBar"></div></div>
+      <div class="dots" id="dots"></div>
+
+      <div class="guide" data-bot style="margin-top:18px">
+        <div class="bubble" id="gameBubble">Нажми на карточку, чтобы узнать задание!</div>
+      </div>
+
+      <div class="flip" id="flip">
+        <div class="flip-inner">
+          <div class="face front" id="cardFront">
+            <div class="big">🎴</div>
+            <div style="font-size:1.2rem;font-weight:700;margin-top:6px">Карточка-сюрприз</div>
+            <div style="opacity:.85;margin-top:4px">Нажми, чтобы открыть</div>
+          </div>
+          <div class="face back">
+            <span class="tag" id="taskTag"></span>
+            <p class="task-title" id="taskTitle"></p>
+            <div class="task-text" id="taskText"></div>
+            <div class="hint-box" id="hintBox"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" id="panel" style="display:none">
+        <!-- Подготовка -->
+        <div id="prepBlock">
+          <div class="timer">
+            <svg class="ring" viewBox="0 0 74 74">
+              <circle class="bg" cx="37" cy="37" r="31"/>
+              <circle class="fg" id="ringFg" cx="37" cy="37" r="31"/>
+              <text x="37" y="44" text-anchor="middle" id="ringText">0</text>
+            </svg>
+            <div>
+              <b>Время на подготовку</b>
+              <div class="muted" style="font-size:.92rem">Прочитай задание и подумай над ответом. Начать запись можно и раньше.</div>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-ghost" id="hintBtn">💡 Подсказка</button>
+            <button class="btn btn-primary" id="readyBtn">Я готов(а) — к записи</button>
+          </div>
+        </div>
+
+        <!-- Запись -->
+        <div id="recBlock" style="display:none">
+          <div class="rec-status" id="recStatus"><span class="rec-dot"></span><span id="recText">Нажми «Начать запись» и говори в микрофон.</span></div>
+          <div class="level-meter"><div id="meter"></div></div>
+          <div class="btn-row">
+            <button class="btn btn-rec" id="startBtn">● Начать запись</button>
+            <button class="btn btn-ghost" id="stopBtn" disabled>■ Остановить</button>
+            <button class="btn btn-ghost" id="redoBtn" disabled>↻ Записать заново</button>
+            <button class="btn btn-ok" id="sendBtn" disabled>⬆ Отправить ответ</button>
+          </div>
+          <audio id="player" controls style="display:none"></audio>
+          <div class="msg" id="msg"></div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="nextBtn" style="display:none">Следующее задание →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Экран 4: итог ===== -->
+  <section class="screen" id="scrFinish">
+    <div class="card">
+      <div class="trophy">🏆</div>
+      <h2 style="text-align:center" id="finishTitle">Миссия выполнена!</h2>
+      <p style="text-align:center" class="muted" id="finishText"></p>
+      <ul class="result-list" id="resultList"></ul>
+      <div class="btn-row" style="justify-content:center">
+        <button class="btn btn-primary" id="againBtn">Пройти другой уровень</button>
+        <button class="btn btn-ghost" id="exitBtn">Сменить участника</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+</main>
+
+<script>
+/* ================================================================
+   НАСТРОЙКА: вставьте сюда адрес веб-приложения Google Apps Script
+   (заканчивается на /exec). Пока адрес пустой — работает демо-режим.
+   ================================================================ */
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxmPnSBqNc4nGQ-ilDNxHHMfzZzqhQsuUu5Gt-RbuOu1JDDxV3iVR2jbKG0nweGCGdPUg/exec";
+
+const TASKS_PER_GAME = 4;
+
+/* ---------- Учебное содержание ---------- */
+const LEVELS = {
+  1: {
+    name: "Новичок", icon: "🌱", prep: 20, maxRec: 60,
+    tasks: [
+      { type: "Чтение вслух", title: "Прочитай вслух выразительно:",
+        text: "Yesterday I visited my grandmother. We cooked pancakes and watched a funny film. In the evening I walked home.",
+        hint: "Окончание -ed в visited читается [ɪd], в cooked и walked — [t], в watched — [t]." },
+      { type: "Произношение", title: "Произнеси глаголы. Следи за окончанием -ed:",
+        text: "worked [t] · played [d] · wanted [ɪd] · cleaned [d] · stopped [t] · needed [ɪd]",
+        hint: "После t и d окончание читается [ɪd]. После глухих звуков (k, p, s, ʃ, tʃ) — [t]. В остальных случаях — [d]." },
+      { type: "Неправильные глаголы", title: "Назови три формы каждого глагола:",
+        text: "go – went – gone<br>see – saw – seen<br>eat – ate – eaten<br>buy – bought – bought<br>come – came – come",
+        hint: "Читай медленно: bought звучит как [bɔːt], буква gh не читается." },
+      { type: "Чтение вслух", title: "Прочитай текст о путешествии:",
+        text: "Last summer Ann went to the seaside. She swam every day and found a lot of beautiful shells. She was very happy.",
+        hint: "went, swam, found, was — это неправильные глаголы во второй форме." },
+      { type: "Неправильные глаголы", title: "Назови прошедшую форму (V2) и придумай с ней короткое предложение:",
+        text: "write · take · drink · make · have",
+        hint: "write → wrote, take → took, drink → drank, make → made, have → had. Пример: I wrote a letter." },
+      { type: "Чтение вслух", title: "Прочитай вопросы и ответы с правильной интонацией:",
+        text: "— Did you play football yesterday?<br>— Yes, I did.<br>— Did your sister go to school?<br>— No, she didn't. She was ill.",
+        hint: "В общем вопросе голос в конце идёт вверх ↗, в ответе — вниз ↘." }
+    ]
+  },
+  2: {
+    name: "Исследователь", icon: "🧭", prep: 30, maxRec: 90,
+    tasks: [
+      { type: "Устный ответ", title: "Ответь на вопрос 3–4 предложениями:",
+        text: "What did you do last weekend?",
+        hint: "Начни так: Last weekend I… Слова в помощь: went, visited, played, watched, met." },
+      { type: "Устный ответ", title: "Ответь на вопрос 3–4 предложениями:",
+        text: "Where did you go last summer? What did you see there?",
+        hint: "Last summer I went to… I saw… It was… I liked it because…" },
+      { type: "Устный ответ", title: "Расскажи, как прошло твоё вчерашнее утро:",
+        text: "What time did you get up yesterday? What did you have for breakfast?",
+        hint: "get up → got up, have → had, eat → ate, drink → drank. Пример: I got up at 7 o'clock." },
+      { type: "Устный ответ", title: "Ответь на вопрос 3–4 предложениями:",
+        text: "What was your favourite toy when you were five? Why did you like it?",
+        hint: "When I was five, my favourite toy was… I liked it because… I played with it…" },
+      { type: "Устный ответ", title: "Ответь на вопросы о вчерашнем дне:",
+        text: "Did you watch TV yesterday? What did you watch? Did you like it?",
+        hint: "Краткие ответы: Yes, I did. / No, I didn't. Затем добавь подробности." },
+      { type: "Объяснение правила", title: "Объясни по-русски или по-английски:",
+        text: "Как построить отрицательное предложение в Past Simple? Приведи два примера.",
+        hint: "Схема: подлежащее + didn't + глагол в начальной форме. I didn't go… She didn't play…" }
+    ]
+  },
+  3: {
+    name: "Мастер времени", icon: "🚀", prep: 45, maxRec: 120,
+    tasks: [
+      { type: "Рассказ", title: "Придумай историю не короче 6 предложений, используя глаголы:",
+        text: "wake up · go · see · find · run · be happy",
+        hint: "woke up, went, saw, found, ran, was happy. Начни: One day a little boy woke up and…" },
+      { type: "Фантазия", title: "Ты побывал(а) на машине времени в Древнем Египте. Расскажи о путешествии (6+ предложений):",
+        text: "What did you see? Who did you meet? What did you do there?",
+        hint: "I travelled to… I saw the pyramids. I met… We ate… It was amazing because…" },
+      { type: "Трансформация", title: "Прочитай текст, поставив все глаголы в Past Simple:",
+        text: "Tom gets up at 7. He has breakfast and goes to school. He meets his friends. They play football after lessons. Tom comes home at 5.",
+        hint: "gets up → got up, has → had, goes → went, meets → met, play → played, comes → came." },
+      { type: "Рассказ", title: "Расскажи о своём последнем дне рождения (6+ предложений):",
+        text: "When was it? Who came? What presents did you get? What did you do?",
+        hint: "My last birthday was in… My friends came… I got… We ate a big cake and…" },
+      { type: "Пересказ", title: "Прочитай историю про себя, затем перескажи её своими словами:",
+        text: "Last Saturday Kate and her dog Rex went to the park. Rex saw a cat and ran after it. Kate couldn't find him for an hour. At last she found Rex near a café. He was eating a sausage!",
+        hint: "Используй слова: went, saw, ran after, couldn't find, found. Закончи: In the end…" },
+      { type: "Интервью", title: "Задай вопросы в Past Simple и ответь на них сам(а):",
+        text: "Придумай 3 вопроса однокласснику о прошлых каникулах (Where…? What…? Did…?) и ответь на каждый.",
+        hint: "Вопрос: Where did you go? → Ответ: I went to… Не забывай: после did глагол без -ed." }
+    ]
+  }
+};
+
+/* ---------- Состояние ---------- */
+const state = {
+  player: null, level: null, tasks: [], index: 0,
+  results: [], hintUsed: false,
+  stream: null, recorder: null, chunks: [], blob: null, mime: "",
+  prepTimer: null, recTimer: null, recSeconds: 0,
+  audioCtx: null, analyser: null, meterRaf: null
+};
+
+/* ---------- Утилиты ---------- */
+const $ = id => document.getElementById(id);
+function show(id){
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  $(id).classList.add("active");
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+function shuffle(arr){
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function clean(s){ return String(s).trim().replace(/\s+/g, " "); }
+function safe(s){ return clean(s).replace(/[^0-9A-Za-zА-Яа-яЁё-]/g, "_"); }
+function stamp(){
+  const d = new Date(), p = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}`;
+}
+function fmt(sec){ return `${Math.floor(sec/60)}:${String(sec%60).padStart(2,"0")}`; }
+function msg(text, kind){ const m = $("msg"); m.className = "msg show " + kind; m.innerHTML = text; }
+function hideMsg(){ $("msg").className = "msg"; }
+
+/* Вставляем персонажа во все блоки data-bot */
+document.querySelectorAll("[data-bot]").forEach(el => {
+  el.insertBefore($("botTpl").content.cloneNode(true), el.firstChild);
+});
+if (!SCRIPT_URL) $("demoBanner").style.display = "block";
+
+/* ---------- 1. Регистрация ---------- */
+$("regForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const surname = clean($("surname").value), name = clean($("name").value), grade = clean($("grade").value).toUpperCase();
+  const nameRe = /^[A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё\- ]{0,39}$/;
+  if (!nameRe.test(surname)) return $("regErr").textContent = "Введи фамилию (только буквы).";
+  if (!nameRe.test(name)) return $("regErr").textContent = "Введи имя (только буквы).";
+  if (!/^(?:[1-9]|1[01])[А-ЯЁA-Z]?$/.test(grade)) return $("regErr").textContent = "Укажи класс, например 6 или 6А.";
+  $("regErr").textContent = "";
+  state.player = { surname, name, grade };
+  $("playerBadge").textContent = `👤 ${surname} ${name}, ${grade}`;
+  $("playerBadge").style.display = "block";
+  $("levelBubble").innerHTML = `Отлично, <b>${name}</b>! Выбери уровень. В каждом будет <b>${TASKS_PER_GAME} случайных задания</b>. Ответы ты запишешь голосом, а я отправлю их учителю.`;
+  show("scrLevel");
+});
+
+/* ---------- 2. Выбор уровня ---------- */
+document.querySelectorAll(".level").forEach(btn => btn.addEventListener("click", () => startLevel(+btn.dataset.level)));
+
+function startLevel(lv){
+  state.level = lv;
+  state.tasks = shuffle(LEVELS[lv].tasks).slice(0, TASKS_PER_GAME);
+  state.index = 0;
+  state.results = [];
+  $("levelLabel").textContent = `${LEVELS[lv].icon} Уровень: ${LEVELS[lv].name}`;
+  $("dots").innerHTML = state.tasks.map((_, i) => `<div class="dot">${i+1}</div>`).join("");
+  show("scrGame");
+  loadTask();
+}
+
+/* ---------- 3. Задание ---------- */
+function updateProgress(){
+  const n = state.tasks.length, done = state.results.length;
+  $("progLabel").textContent = `Задание ${Math.min(state.index+1, n)} из ${n}`;
+  $("progBar").style.width = (done / n * 100) + "%";
+  [...$("dots").children].forEach((d, i) => {
+    d.className = "dot" + (i < done ? " done" : i === state.index ? " current" : "");
+    d.textContent = i < done ? "✓" : i + 1;
+  });
+}
+
+function loadTask(){
+  resetRecording(true);
+  clearInterval(state.prepTimer);
+  state.hintUsed = false;
+  const t = state.tasks[state.index];
+  $("flip").classList.remove("open");
+  $("panel").style.display = "none";
+  $("prepBlock").style.display = "block";
+  $("recBlock").style.display = "none";
+  $("hintBox").className = "hint-box";
+  $("hintBtn").disabled = false;
+  $("nextBtn").style.display = "none";
+  $("gameBubble").innerHTML = state.index === 0
+    ? "Нажми на карточку, чтобы узнать первое задание!"
+    : `Здорово! Осталось заданий: <b>${state.tasks.length - state.index}</b>. Открывай следующую карточку!`;
+  setTimeout(() => {
+    $("taskTag").textContent = t.type;
+    $("taskTitle").textContent = t.title;
+    $("taskText").innerHTML = t.text;
+    $("hintBox").innerHTML = "💡 " + t.hint;
+  }, 350);
+  updateProgress();
+}
+
+$("cardFront").addEventListener("click", () => {
+  if ($("flip").classList.contains("open")) return;
+  $("flip").classList.add("open");
+  $("panel").style.display = "block";
+  $("gameBubble").innerHTML = "Подготовься! Когда будешь готов(а), переходи к записи. Если трудно — возьми подсказку.";
+  startPrep();
+});
+
+function startPrep(){
+  const total = LEVELS[state.level].prep;
+  let left = total;
+  const fg = $("ringFg"), C = 2 * Math.PI * 31;
+  fg.style.strokeDasharray = C;
+  fg.style.strokeDashoffset = 0;
+  $("ringText").textContent = left;
+  clearInterval(state.prepTimer);
+  state.prepTimer = setInterval(() => {
+    left--;
+    $("ringText").textContent = Math.max(left, 0);
+    fg.style.strokeDashoffset = C * (1 - left / total);
+    if (left <= 0) { clearInterval(state.prepTimer); goRecord(); }
+  }, 1000);
+}
+
+$("hintBtn").addEventListener("click", () => {
+  state.hintUsed = true;
+  $("hintBox").classList.add("show");
+  $("hintBtn").disabled = true;
+  $("gameBubble").innerHTML = "Вот подсказка. Ты справишься! 💪";
+});
+
+$("readyBtn").addEventListener("click", goRecord);
+
+function goRecord(){
+  clearInterval(state.prepTimer);
+  $("prepBlock").style.display = "none";
+  $("recBlock").style.display = "block";
+  $("hintBtn").disabled = true;
+  $("recText").textContent = `Нажми «Начать запись». Максимальная длина ответа — ${fmt(LEVELS[state.level].maxRec)}.`;
+  $("gameBubble").innerHTML = "Время отвечать! Говори чётко и не торопись. 🎙";
+}
+
+/* ---------- 4. Запись аудио ---------- */
+function pickMime(){
+  const list = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus", "audio/ogg"];
+  if (!window.MediaRecorder) return "";
+  return list.find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || "";
+}
+function extFor(mime){
+  if (mime.includes("mp4")) return "m4a";
+  if (mime.includes("ogg")) return "ogg";
+  return "webm";
+}
+
+async function getStream(){
+  if (state.stream && state.stream.active) return state.stream;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
+    throw new Error("Браузер не поддерживает запись. Открой игру в Chrome, Edge или Яндекс Браузере.");
+  state.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  return state.stream;
+}
+
+function startMeter(stream){
+  try {
+    state.audioCtx = state.audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const src = state.audioCtx.createMediaStreamSource(stream);
+    state.analyser = state.audioCtx.createAnalyser();
+    state.analyser.fftSize = 256;
+    src.connect(state.analyser);
+    const data = new Uint8Array(state.analyser.frequencyBinCount);
+    const tick = () => {
+      state.analyser.getByteTimeDomainData(data);
+      let peak = 0;
+      for (const v of data) peak = Math.max(peak, Math.abs(v - 128));
+      $("meter").style.width = Math.min(100, peak / 64 * 100) + "%";
+      state.meterRaf = requestAnimationFrame(tick);
+    };
+    tick();
+  } catch (e) { /* индикатор громкости необязателен */ }
+}
+function stopMeter(){ cancelAnimationFrame(state.meterRaf); $("meter").style.width = "0"; }
+
+$("startBtn").addEventListener("click", async () => {
+  hideMsg();
+  if (!window.MediaRecorder) return msg("Этот браузер не умеет записывать звук. Открой игру в Chrome, Edge или Яндекс Браузере.", "bad");
+  try {
+    const stream = await getStream();
+    state.mime = pickMime();
+    state.chunks = [];
+    state.recorder = state.mime ? new MediaRecorder(stream, { mimeType: state.mime }) : new MediaRecorder(stream);
+    state.mime = state.recorder.mimeType || state.mime || "audio/webm";
+    state.recorder.ondataavailable = e => { if (e.data && e.data.size) state.chunks.push(e.data); };
+    state.recorder.onstop = onRecordingStop;
+    state.recorder.start();
+    startMeter(stream);
+
+    state.recSeconds = 0;
+    const max = LEVELS[state.level].maxRec;
+    $("recStatus").classList.add("recording");
+    $("recText").textContent = `Идёт запись… 0:00 / ${fmt(max)}`;
+    state.recTimer = setInterval(() => {
+      state.recSeconds++;
+      $("recText").textContent = `Идёт запись… ${fmt(state.recSeconds)} / ${fmt(max)}`;
+      if (state.recSeconds >= max) stopRecording();
+    }, 1000);
+
+    $("startBtn").disabled = true;
+    $("stopBtn").disabled = false;
+    $("redoBtn").disabled = true;
+    $("sendBtn").disabled = true;
+    $("player").style.display = "none";
+  } catch (err) {
+    const denied = err && (err.name === "NotAllowedError" || err.name === "SecurityError");
+    msg(denied
+      ? "Нет доступа к микрофону. Нажми на значок 🔒 слева от адреса сайта и разреши микрофон, затем попробуй снова."
+      : "Не удалось включить микрофон: " + (err.message || err), "bad");
+  }
+});
+
+function stopRecording(){
+  clearInterval(state.recTimer);
+  if (state.recorder && state.recorder.state === "recording") state.recorder.stop();
+  stopMeter();
+  $("recStatus").classList.remove("recording");
+  $("stopBtn").disabled = true;
+}
+$("stopBtn").addEventListener("click", stopRecording);
+
+function onRecordingStop(){
+  state.blob = new Blob(state.chunks, { type: state.mime });
+  if (state.recSeconds < 2 || state.blob.size < 1000) {
+    msg("Запись слишком короткая. Попробуй ещё раз.", "bad");
+    resetRecording(false);
+    return;
+  }
+  const p = $("player");
+  if (p.src) URL.revokeObjectURL(p.src);
+  p.src = URL.createObjectURL(state.blob);
+  p.style.display = "block";
+  $("recText").textContent = `Запись готова (${fmt(state.recSeconds)}). Прослушай её. Если всё хорошо — отправляй!`;
+  $("redoBtn").disabled = false;
+  $("sendBtn").disabled = false;
+  $("gameBubble").innerHTML = "Послушай себя. Нравится? Тогда жми «Отправить ответ». Нет — запиши заново.";
+}
+
+function resetRecording(full){
+  clearInterval(state.recTimer);
+  if (state.recorder && state.recorder.state === "recording") { state.recorder.onstop = null; state.recorder.stop(); }
+  stopMeter();
+  state.blob = null; state.chunks = [];
+  const p = $("player");
+  p.pause(); if (p.src) URL.revokeObjectURL(p.src); p.removeAttribute("src"); p.style.display = "none";
+  $("recStatus").classList.remove("recording");
+  $("startBtn").disabled = false;
+  $("stopBtn").disabled = true;
+  $("redoBtn").disabled = true;
+  $("sendBtn").disabled = true;
+  if (full) hideMsg();
+}
+
+$("redoBtn").addEventListener("click", () => {
+  resetRecording(true);
+  $("recText").textContent = "Хорошо, попробуем ещё раз. Нажми «Начать запись».";
+});
+
+/* ---------- 5. Отправка на Google Диск ---------- */
+function blobToBase64(blob){
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result).split(",")[1]);
+    r.onerror = rej;
+    r.readAsDataURL(blob);
+  });
+}
+
+$("sendBtn").addEventListener("click", async () => {
+  if (!state.blob) return;
+  const pl = state.player, t = state.tasks[state.index];
+  const taskNo = LEVELS[state.level].tasks.indexOf(t) + 1;
+  const fileName = `${safe(pl.grade)}_${safe(pl.surname)}_${safe(pl.name)}_Уровень${state.level}_Задание${taskNo}_${stamp()}.${extFor(state.mime)}`;
+
+  $("sendBtn").disabled = true; $("redoBtn").disabled = true; $("startBtn").disabled = true;
+  msg("⏳ Отправляю запись учителю…", "info");
+
+  try {
+    if (!SCRIPT_URL) {
+      // Демо-режим: скачиваем файл, чтобы проверить запись
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(state.blob); a.download = fileName; a.click();
+      msg(`Демо-режим: файл <b>${fileName}</b> скачан на компьютер.`, "ok");
+    } else {
+      const payload = {
+        fileName, mimeType: state.mime.split(";")[0],
+        file: await blobToBase64(state.blob),
+        surname: pl.surname, name: pl.name, grade: pl.grade,
+        level: LEVELS[state.level].name, task: `${t.type}: ${t.title} ${t.text.replace(/<br>/g, " ")}`,
+        hintUsed: state.hintUsed, duration: state.recSeconds
+      };
+      if (!navigator.onLine) throw new Error("нет подключения к интернету");
+      // Тело уходит как text/plain: так браузер не делает CORS-preflight, и Apps Script принимает запрос
+      const resp = await fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify(payload) });
+      let data = null;
+      try { data = await resp.json(); } catch (e) { data = null; }
+      if (data && !data.ok) throw new Error(data.error || "сервер вернул ошибку");
+      msg(`✅ Готово! Файл <b>${fileName}</b> сохранён в папке учителя на Google Диске.`, "ok");
+    }
+    state.results.push({ n: state.index + 1, type: t.type, fileName, hint: state.hintUsed, dur: state.recSeconds });
+    updateProgress();
+    $("gameBubble").innerHTML = state.results.length === state.tasks.length
+      ? "Ура! Все задания выполнены! 🎉"
+      : "Ответ отправлен! Ты молодец. ⭐";
+    $("nextBtn").textContent = state.index + 1 < state.tasks.length ? "Следующее задание →" : "Завершить миссию 🏁";
+    $("nextBtn").style.display = "inline-flex";
+  } catch (err) {
+    msg("❌ Не получилось отправить: " + (err.message || err) + ". Проверь интернет и нажми «Отправить» ещё раз.", "bad");
+    $("sendBtn").disabled = false; $("redoBtn").disabled = false;
+  }
+});
+
+$("nextBtn").addEventListener("click", () => {
+  state.index++;
+  if (state.index < state.tasks.length) loadTask();
+  else finish();
+});
+
+/* ---------- 6. Итог ---------- */
+function finish(){
+  resetRecording(true);
+  const lv = LEVELS[state.level], hints = state.results.filter(r => r.hint).length;
+  $("finishTitle").textContent = `Миссия «${lv.name}» выполнена, ${state.player.name}!`;
+  $("finishText").textContent = `Отправлено записей: ${state.results.length}. Подсказок использовано: ${hints}. Учитель прослушает твои ответы и поставит оценку.`;
+  $("resultList").innerHTML = state.results.map(r =>
+    `<li><span>✓ Задание ${r.n} · ${r.type}${r.hint ? " · 💡" : ""}</span><span class="muted">${fmt(r.dur)}</span></li>`).join("");
+  if (state.stream) { state.stream.getTracks().forEach(tr => tr.stop()); state.stream = null; }
+  show("scrFinish");
+}
+$("againBtn").addEventListener("click", () => show("scrLevel"));
+$("exitBtn").addEventListener("click", () => {
+  state.player = null;
+  $("regForm").reset();
+  $("playerBadge").style.display = "none";
+  show("scrRegister");
+});
+</script>
+</body>
+</html>
